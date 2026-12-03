@@ -423,7 +423,7 @@ function cleanQuote(quote) {
   const id = cleanId(quote.id);
   const articleId = cleanId(quote.articleId);
   const text = cleanText(quote.text, 8000);
-  if (!id || !articleId || text.length < 2) return null;
+  if (!id || !articleId || !text || !/\p{L}|\p{N}/u.test(text)) return null;
   const at = String(quote.at || "");
   const record = {
     id,
@@ -1203,17 +1203,60 @@ function imageFrom(node, pageUrl) {
   return { image, alt };
 }
 
+function relatedChrome(node) {
+  return Boolean(
+    node &&
+      node.closest &&
+      node.closest(
+        [
+          "aside",
+          ".related",
+          ".related-editorial",
+          ".related-posts",
+          ".related-articles",
+          ".related-stories",
+          ".editorial-listings",
+          ".article-item-container",
+          "[class*='related-']",
+          "[class*='recommend']",
+          "[class*='read-next']",
+          "[class*='more-stories']",
+          "[class*='you-may']",
+        ].join(", ")
+      )
+  );
+}
+
 function firstImage(document, pageUrl) {
+  const featured = document.querySelector(
+    ".featured-image img, .post-thumbnail img, .article-hero img, .hero-image img, figure.featured img"
+  );
+  if (featured && !relatedChrome(featured)) {
+    const image = imageFrom(featured, pageUrl);
+    if (image) return image;
+  }
+  const og = absoluteUrl(
+    metaContent(document, 'meta[property="og:image"]') || metaContent(document, 'meta[property="og:image:url"]'),
+    pageUrl
+  );
   const candidates = [];
   for (const node of document.querySelectorAll("img")) {
     if (node.closest("nav, header, footer")) continue;
+    if (relatedChrome(node)) continue;
     const image = imageFrom(node, pageUrl);
     if (image) candidates.push(image);
   }
+  if (og && !candidates.some((image) => image.image === cleanUrl(og) || image.image.split("?")[0] === cleanUrl(og).split("?")[0])) {
+    const fromOg = { image: cleanUrl(largerImage(og, pictureSize(og).width)), alt: "" };
+    if (fromOg.image && !chromeImage(fromOg.image, "") && !iconImage(fromOg.image)) candidates.unshift(fromOg);
+  }
   const size = (image) => pictureSize(image.image);
+  // Document order first. URL width alone used to promote related-card images
+  // that carry ?width= over the real featured photo earlier on the page.
   return (
-    candidates.find((image) => size(image).width >= 400 || size(image).fileWidth >= 400) ||
     candidates.find((image) => image.alt.length >= 8) ||
+    candidates.find((image) => size(image).width >= 400 || size(image).fileWidth >= 400) ||
+    candidates[0] ||
     null
   );
 }
@@ -1924,10 +1967,13 @@ function passageOf(article) {
 function keepQuote(library, body) {
   const article = findArticle(library, body.articleId);
   const text = cleanText(body.text, 8000);
-  if (text.length < 2 || !/[A-Za-z0-9]/.test(text)) fail(400, "Select a passage to highlight.");
+  if (!text || text.length > 8000 || !/\p{L}|\p{N}/u.test(text)) fail(400, "Select a passage to highlight.");
   if (!passageOf(article).includes(flatten(text))) fail(400, "That passage isn't in the piece.");
-  const existing = library.quotes.find((quote) => quote.articleId === article.id && quote.text === text);
-  if (existing) return { quote: existing, duplicate: true };
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length >= 3) {
+    const existing = library.quotes.find((quote) => quote.articleId === article.id && quote.text === text);
+    if (existing) return { quote: existing, duplicate: true };
+  }
   const quote = {
     id: uid(),
     articleId: article.id,

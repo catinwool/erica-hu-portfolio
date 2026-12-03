@@ -1664,6 +1664,7 @@
       let lastKey = "";
       let foldersOpen = false;
       let keepText = "";
+      let keepAt = -1;
       let searchFlight = 0;
       let bodyFlight = "";
       try {
@@ -1900,6 +1901,7 @@
         keep.classList.remove("shown");
         letgo.classList.remove("shown");
         keepText = "";
+        keepAt = -1;
         delete keep.dataset.quote;
         keep.querySelectorAll("[aria-pressed]").forEach((pen) => pen.removeAttribute("aria-pressed"));
       }
@@ -2678,9 +2680,39 @@
         return flat(parts.join(" "));
       }
 
-      function flatSpan(full, needle) {
-        const direct = full.indexOf(needle);
-        if (direct >= 0) return { index: direct, length: needle.length };
+      function bodySpans(root) {
+        const spans = [];
+        let full = "";
+        let lastBlock = null;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (!node.nodeValue) continue;
+          if (node.parentElement && node.parentElement.closest("mark")) continue;
+          const block = node.parentElement && node.parentElement.closest("p, h2, li, figcaption, blockquote");
+          if (full && block !== lastBlock) full += " ";
+          lastBlock = block;
+          const start = full.length;
+          full += node.nodeValue;
+          spans.push({ node, start, end: full.length });
+        }
+        return { full, spans };
+      }
+
+      function selectionAt(root) {
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed || selection.rangeCount === 0 || !root) return -1;
+        const range = selection.getRangeAt(0);
+        if (!root.contains(range.startContainer)) return -1;
+        const { spans } = bodySpans(root);
+        for (const span of spans) {
+          if (span.node !== range.startContainer) continue;
+          return span.start + Math.min(range.startOffset, span.node.nodeValue.length);
+        }
+        return -1;
+      }
+
+      function flatSpan(full, needle, prefer) {
         const wanted = flat(needle);
         if (!wanted) return null;
         let folded = "";
@@ -2699,31 +2731,36 @@
           folded += full[i];
           map.push(i);
         }
-        const at = folded.indexOf(wanted);
-        if (at < 0) return null;
-        const start = map[at];
-        const end = map[at + wanted.length - 1] + 1;
-        return { index: start, length: end - start };
+        const hay = folded.indexOf(wanted) >= 0 ? folded : full;
+        const useMap = hay === folded;
+        const hits = [];
+        for (let at = hay.indexOf(wanted); at >= 0; at = hay.indexOf(wanted, at + 1)) {
+          const start = useMap ? map[at] : at;
+          const end = useMap ? map[at + wanted.length - 1] + 1 : at + wanted.length;
+          hits.push({ index: start, length: end - start });
+          if (hits.length > 80) break;
+        }
+        if (!hits.length) return null;
+        if (!(prefer >= 0)) return hits[0];
+        let best = hits[0];
+        let bestDist = Math.abs(best.index - prefer);
+        for (const hit of hits) {
+          const inside = prefer >= hit.index && prefer <= hit.index + hit.length;
+          const dist = inside ? 0 : Math.abs(hit.index - prefer);
+          if (dist < bestDist) {
+            best = hit;
+            bestDist = dist;
+          }
+        }
+        return best;
       }
 
       function applyQuotes(root, quotes) {
         const list = quotes.slice().sort((a, b) => b.text.length - a.text.length);
         for (const quote of list) {
-          const spans = [];
-          let full = "";
-          let lastBlock = null;
-          const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-          let node;
-          while ((node = walker.nextNode())) {
-            if (!node.nodeValue) continue;
-            const block = node.parentElement && node.parentElement.closest("p, h2, li, figcaption, blockquote");
-            if (full && block !== lastBlock) full += " ";
-            lastBlock = block;
-            const start = full.length;
-            full += node.nodeValue;
-            spans.push({ node, start, end: full.length });
-          }
-          const found = flatSpan(full, quote.text);
+          const { full, spans } = bodySpans(root);
+          const prefer = Number.isFinite(quote.atIndex) ? quote.atIndex : -1;
+          const found = flatSpan(full, quote.text, prefer);
           if (!found) continue;
           const index = found.index;
           const matchEnd = index + found.length;
@@ -3423,11 +3460,13 @@
         const startMark = startEl.closest("mark");
         if (startMark && startMark === endEl.closest("mark")) return null;
         const text = flat(selection.toString());
-        if (text.length < 2 || text.length > 8000 || !/[A-Za-z0-9]/.test(text)) return null;
-        const rects = range.getClientRects();
-        const rect = rects[rects.length - 1];
+        if (!text || text.length > 8000 || !/\p{L}|\p{N}/u.test(text)) return null;
+        const rects = [...range.getClientRects()];
+        const rect =
+          [...rects].reverse().find((item) => item.width || item.height) ||
+          range.getBoundingClientRect();
         if (!rect || (!rect.width && !rect.height)) return null;
-        return { text, rect };
+        return { text, rect, at: selectionAt(body) };
       }
 
       function placePair(rect) {
@@ -3454,6 +3493,7 @@
         const rect = rects[0] || mark.getBoundingClientRect();
         keep.dataset.quote = id;
         keepText = "";
+        keepAt = -1;
         letgo.dataset.id = id;
         const ink = mark.dataset.ink || "yellow";
         keep.querySelectorAll("[data-ink]").forEach((pen) => {
@@ -3487,6 +3527,7 @@
           if (!keep.dataset.quote) {
             keep.classList.remove("shown");
             keepText = "";
+            keepAt = -1;
           }
           return;
         }
@@ -3494,6 +3535,7 @@
         letgo.classList.remove("shown");
         keep.querySelectorAll("[aria-pressed]").forEach((pen) => pen.removeAttribute("aria-pressed"));
         keepText = found.text;
+        keepAt = found.at;
         placeFloat(keep, found.rect);
       }
 
@@ -3560,6 +3602,8 @@
         if (!text || !articleId) return;
         const article = articleById(articleId);
         const cleaned = flat(text);
+        const atIndex = keepAt;
+        keepAt = -1;
         if (!article || !passageOf(article).includes(cleaned)) {
           say("That passage isn't in the piece.");
           return;
@@ -3571,6 +3615,7 @@
           text: cleaned,
           ink,
           at: new Date().toISOString(),
+          atIndex,
         };
         state.quotes.unshift(provisional);
         if (body) applyQuotes(body, [provisional]);
