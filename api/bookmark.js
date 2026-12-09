@@ -431,9 +431,9 @@ function cleanQuote(quote) {
     text,
     at: /^\d{4}-\d{2}-\d{2}/.test(at) ? at.slice(0, 24) : new Date().toISOString(),
   };
-  const ink = cleanInk(quote.ink) || "yellow";
-  record.ink = ink;
   const note = cleanText(quote.note, 800);
+  const ink = cleanInk(quote.ink) || (note ? "none" : "yellow");
+  record.ink = ink;
   if (note) record.note = note;
   const book = folderFrom(quote.book);
   if (book) record.book = book;
@@ -442,6 +442,7 @@ function cleanQuote(quote) {
 
 function cleanInk(value) {
   const ink = String(value || "").trim().toLowerCase();
+  if (ink === "none") return "none";
   return ["yellow", "green", "orange", "pink", "lilac", "blue"].includes(ink) ? ink : "";
 }
 
@@ -2106,10 +2107,15 @@ function noteQuote(library, body) {
   if (!note) {
     if (!quote.note) return { quote, duplicate: true };
     delete quote.note;
+    if ((quote.ink || "yellow") === "none") {
+      library.quotes = library.quotes.filter((item) => item.id !== id);
+      return { removedQuote: id, quote: { id, articleId: quote.articleId, text: quote.text, ink: "none" } };
+    }
     return { quote };
   }
   if (quote.note === note) return { quote, duplicate: true };
   quote.note = note;
+  if (!cleanInk(quote.ink)) quote.ink = "none";
   return { quote };
 }
 

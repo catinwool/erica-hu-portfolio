@@ -1095,11 +1095,13 @@
       }
 
       mark {
-        background: var(--pen-yellow);
+        background: transparent;
         color: inherit;
         padding: 0.02em 0.08em;
         border-radius: 0.12em;
         cursor: pointer;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
       }
 
       mark[data-ink="yellow"] {
@@ -1126,8 +1128,18 @@
         background: var(--pen-blue);
       }
 
+      mark[data-ink="none"] {
+        background: transparent;
+        padding: 0;
+        border-radius: 0;
+      }
+
       mark[data-has-note="true"] {
-        box-shadow: inset 0 -1.5px 0 rgba(111, 79, 150, 0.42);
+        box-shadow: inset 0 -1.5px 0 rgba(111, 79, 150, 0.5);
+      }
+
+      mark[data-ink="none"][data-has-note="true"] {
+        background: transparent;
       }
 
       .quotes .quote-aside {
@@ -1144,6 +1156,13 @@
         -webkit-box-decoration-break: clone;
         padding: 0.04em 0.14em;
         border-radius: 0.12em;
+      }
+
+      .quotes p[data-ink="none"] {
+        background: transparent;
+        padding: 0;
+        border-radius: 0;
+        box-shadow: inset 0 -1.5px 0 rgba(111, 79, 150, 0.45);
       }
 
       .quotes p[data-ink="yellow"] {
@@ -2432,12 +2451,19 @@
         return `<li>${heartButton(article)}<a draggable="true" data-article="${esc(article.id)}" href="${hash(["read", article.id])}">${image}<span class="piece-title">${esc(article.title)}</span><time datetime="${esc(stamped)}">${esc(when(stamped))}</time>${byline}${source ? `<span class="piece-source">${esc(source)}</span>` : ""}${tags ? `<span class="piece-tags">${esc(tags)}</span>` : ""}</a></li>`;
       }
 
+      function quoteInk(quote) {
+        const ink = quote && quote.ink;
+        if (ink === "none") return "none";
+        if (["yellow", "green", "orange", "pink", "lilac", "blue"].includes(ink)) return ink;
+        return quote && quote.note ? "none" : "yellow";
+      }
+
       function quoteRow(quote, article, gathered) {
         const title = article ? article.title : "A piece no longer on the shelf";
         const date = article ? when(shownDate(article)) : "";
         const from = date ? `${title} · ${date}` : title;
         const source = gathered ? "" : `<span>${esc(from)}</span>`;
-        const ink = gathered ? "" : ` data-ink="${esc(quote.ink || "yellow")}"`;
+        const ink = gathered ? "" : ` data-ink="${esc(quoteInk(quote))}"`;
         const note = quote.note ? `<span class="quote-aside">${esc(quote.note)}</span>` : "";
         return `<li><a href="${hash(["read", quote.articleId, quote.id])}"><p${ink}>${esc(quote.text)}</p>${note}${source}</a></li>`;
       }
@@ -2906,7 +2932,7 @@
             mark.setAttribute("role", "button");
             mark.setAttribute("aria-label", "Highlighted line. Activate to let it go.");
             mark.textContent = quote.text;
-            mark.dataset.ink = quote.ink || "yellow";
+            mark.dataset.ink = quoteInk(quote);
             if (quote.note && String(quote.note).trim()) mark.dataset.hasNote = "true";
             p.appendChild(mark);
             body.appendChild(p);
@@ -3097,7 +3123,7 @@
             if (!hit.node.parentNode || hit.end <= hit.start || hit.end > hit.node.nodeValue.length) continue;
             const mark = document.createElement("mark");
             mark.dataset.quote = quote.id;
-            mark.dataset.ink = quote.ink || "yellow";
+            mark.dataset.ink = quoteInk(quote);
             if (quote.note && String(quote.note).trim()) mark.dataset.hasNote = "true";
             if (first) {
               mark.tabIndex = 0;
@@ -3887,12 +3913,12 @@
         keepText = "";
         keepAt = -1;
         letgo.dataset.id = id;
-        const ink = mark.dataset.ink || "yellow";
+        const quote = state.quotes.find((item) => item.id === id);
+        const ink = quoteInk(quote) || mark.dataset.ink || "yellow";
         keep.querySelectorAll("[data-ink]").forEach((pen) => {
-          if (pen.dataset.ink === ink) pen.setAttribute("aria-pressed", "true");
+          if (ink !== "none" && pen.dataset.ink === ink) pen.setAttribute("aria-pressed", "true");
           else pen.removeAttribute("aria-pressed");
         });
-        const quote = state.quotes.find((item) => item.id === id);
         const notePen = keep.querySelector("[data-act='note']");
         if (notePen) {
           if (quote && quote.note) notePen.setAttribute("aria-pressed", "true");
@@ -3983,18 +4009,25 @@
         hideFloats();
         window.getSelection()?.removeAllRanges();
         if (quoteId) {
-          if (same) return;
+          const current = state.quotes.find((quote) => quote.id === quoteId);
+          let nextInk = ink;
+          if (same) {
+            if (!(current && current.note)) return;
+            nextInk = "none";
+          }
           const previous = marksFor(quoteId).map((mark) => mark.dataset.ink || "yellow");
           marksFor(quoteId).forEach((mark) => {
-            mark.dataset.ink = ink;
+            mark.dataset.ink = nextInk;
           });
+          if (current) current.ink = nextInk;
           try {
-            await api({ kind: "ink", id: quoteId, ink });
+            await api({ kind: "ink", id: quoteId, ink: nextInk });
             state.error = "";
           } catch (error) {
             marksFor(quoteId).forEach((mark, index) => {
               mark.dataset.ink = previous[index] || "yellow";
             });
+            if (current) current.ink = previous[0] || "yellow";
             say(error.message);
           }
           return;
@@ -4081,7 +4114,7 @@
             return;
           }
           penHandled = false;
-          await chooseInk("yellow");
+          await chooseInk("none");
           penHandled = true;
           const newest = state.quotes.find(
             (quote) =>
@@ -4110,6 +4143,28 @@
         const note = clear ? "" : noteField.value.trim();
         const quote = state.quotes.find((item) => item.id === id);
         const previous = quote && quote.note ? quote.note : "";
+        const inkOnly = quoteInk(quote) === "none";
+        if (!note && inkOnly) {
+          hideNoteBox();
+          const snapshot = marksFor(id).map((mark) => mark.cloneNode(true));
+          marksFor(id).forEach(unwrapMark);
+          state.quotes = state.quotes.filter((item) => item.id !== id);
+          placeMarginNotes();
+          try {
+            await api({ kind: "note", id, note: "" });
+            state.error = "";
+          } catch (error) {
+            const body = document.getElementById("body");
+            if (body && snapshot.length && quote) {
+              state.quotes.unshift(quote);
+              if (previous) quote.note = previous;
+              applyQuotes(body, [quote]);
+              placeMarginNotes();
+            }
+            say(error.message);
+          }
+          return;
+        }
         if (quote) {
           if (note) quote.note = note;
           else delete quote.note;
@@ -4121,8 +4176,12 @@
         placeMarginNotes();
         hideNoteBox();
         try {
-          await api({ kind: "note", id, note });
+          const data = await api({ kind: "note", id, note });
           state.error = "";
+          if (data.removedQuote) {
+            marksFor(id).forEach(unwrapMark);
+            placeMarginNotes();
+          }
         } catch (error) {
           if (quote) {
             if (previous) quote.note = previous;
