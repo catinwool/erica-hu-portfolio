@@ -500,6 +500,73 @@
         margin: 2.6rem auto 4.5rem;
       }
 
+      .column:has(.reader .body-wrap) {
+        width: min(52rem, calc(100% - 3.2rem));
+      }
+
+      .body-wrap {
+        position: relative;
+      }
+
+      .margin-notes:empty {
+        display: none;
+      }
+
+      .margin-notes:not(:empty) {
+        display: flex;
+        flex-direction: column;
+        gap: 0.7rem;
+        margin-top: 1.6rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--rule);
+      }
+
+      .margin-note {
+        display: block;
+        width: 100%;
+        text-align: left;
+        font-size: 0.78rem;
+        line-height: 1.35;
+        font-style: italic;
+        color: var(--ink-soft);
+        padding: 0.12rem 0 0.12rem 0.65rem;
+        border: 0;
+        border-left: 1.5px solid var(--rule);
+        border-radius: 0;
+        cursor: pointer;
+        background: transparent;
+        hyphens: auto;
+      }
+
+      .margin-note:hover {
+        color: var(--ink);
+        border-left-color: var(--accent);
+      }
+
+      @media (min-width: 980px) {
+        .body-wrap {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 10.5rem;
+          column-gap: 1.35rem;
+          align-items: start;
+        }
+
+        .margin-notes:not(:empty) {
+          display: block;
+          position: relative;
+          min-height: 1px;
+          margin-top: 0;
+          padding-top: 0;
+          border-top: 0;
+        }
+
+        .margin-note {
+          position: absolute;
+          left: 0;
+          right: 0;
+        }
+      }
+
       .intro {
         display: flex;
         flex-direction: column;
@@ -1059,6 +1126,19 @@
         background: var(--pen-blue);
       }
 
+      mark[data-has-note="true"] {
+        box-shadow: inset 0 -1.5px 0 rgba(111, 79, 150, 0.42);
+      }
+
+      .quotes .quote-aside {
+        display: block;
+        margin-top: 0.35rem;
+        font-size: 0.88rem;
+        line-height: 1.4;
+        font-style: italic;
+        color: var(--ink-soft);
+      }
+
       .quotes p[data-ink] {
         box-decoration-break: clone;
         -webkit-box-decoration-break: clone;
@@ -1326,6 +1406,77 @@
         box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--ink);
       }
 
+      .pens .note-pen {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-left: 0.15rem;
+        border: 0;
+        border-radius: 0.2rem;
+        background: transparent;
+        color: var(--ink-soft);
+        display: grid;
+        place-items: center;
+        padding: 0;
+      }
+
+      .pens .note-pen svg {
+        display: block;
+        width: 0.95rem;
+        height: 0.95rem;
+      }
+
+      .pens .note-pen:hover,
+      .pens .note-pen[aria-pressed="true"] {
+        color: var(--accent);
+        transform: none;
+        box-shadow: none;
+      }
+
+      .note-box {
+        border-radius: 0.85rem;
+        padding: 0.55rem 0.65rem 0.45rem;
+        width: min(16.5rem, calc(100vw - 1.5rem));
+        font-style: normal;
+      }
+
+      .note-box textarea {
+        display: block;
+        width: 100%;
+        min-height: 4.2rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        resize: vertical;
+        background: transparent;
+        outline: none;
+        font-family: var(--type);
+        font-size: 0.92rem;
+        line-height: 1.4;
+        font-style: italic;
+        color: var(--ink);
+      }
+
+      .note-box .note-actions {
+        display: flex;
+        gap: 0.7rem;
+        justify-content: flex-end;
+        margin-top: 0.3rem;
+      }
+
+      .note-box .note-actions button {
+        padding: 0.05rem 0;
+        border: 0;
+        background: transparent;
+        font-size: 0.82rem;
+        font-style: italic;
+        color: var(--ink-soft);
+        cursor: pointer;
+      }
+
+      .note-box .note-actions button:hover {
+        color: var(--accent);
+      }
+
       @media (max-width: 760px) {
         .float {
           z-index: 6;
@@ -1343,6 +1494,17 @@
           height: 2.45rem;
           border-width: 1.5px;
           touch-action: manipulation;
+        }
+
+        .pens .note-pen {
+          width: 2.45rem;
+          height: 2.45rem;
+          margin-left: 0.2rem;
+        }
+
+        .pens .note-pen svg {
+          width: 1.15rem;
+          height: 1.15rem;
         }
 
         .trash {
@@ -1562,6 +1724,131 @@
           scroll-margin-top: 5.5rem;
         }
       }
+
+      @media print {
+        /* Follow the print dialog's paper. Percent margins scale with the page. */
+        @page {
+          size: auto;
+          margin: 6% 7.5%;
+        }
+
+        html,
+        body {
+          background: #fff;
+          color: #1c1610;
+          height: auto !important;
+          min-height: 0 !important;
+          overflow: visible !important;
+        }
+
+        .menu,
+        .menu-resize,
+        .float,
+        .margin-notes,
+        .back,
+        .piece-actions,
+        .tagline,
+        .contents,
+        .notice,
+        .heart,
+        .continue,
+        .more,
+        .search {
+          display: none !important;
+        }
+
+        .shelf,
+        .column,
+        .reader,
+        .body-wrap,
+        .body,
+        main {
+          display: block;
+          width: 100% !important;
+          max-width: none !important;
+          height: auto !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          overflow: visible !important;
+        }
+
+        mark[data-has-note="true"] {
+          box-shadow: none;
+        }
+
+        .reader h1 {
+          margin: 0 0 0.35rem;
+          font-size: 1.45rem;
+          line-height: 1.18;
+          color: #1c1610;
+        }
+
+        .reader .byline {
+          margin: 0 0 0.12rem;
+          font-size: 0.95rem;
+          color: #1c1610;
+        }
+
+        .meta {
+          margin: 0 0 0.85rem;
+          color: #5a5147;
+          font-size: 0.82rem;
+        }
+
+        .body {
+          margin-top: 0.2rem;
+        }
+
+        .body p,
+        .body li {
+          font-size: 12pt;
+          line-height: 1.48;
+          orphans: 2;
+          widows: 2;
+        }
+
+        .body p {
+          margin: 0 0 0.85rem;
+        }
+
+        .body p.poem {
+          font-size: 11.5pt;
+          line-height: 1.4;
+        }
+
+        .body h2 {
+          font-size: 1.15rem;
+          break-after: avoid;
+          page-break-after: avoid;
+        }
+
+        .body h3 {
+          font-size: 1.02rem;
+          break-after: avoid;
+          page-break-after: avoid;
+        }
+
+        .body figcaption {
+          font-size: 9.5pt;
+        }
+
+        .body img {
+          max-width: 100%;
+          max-height: 14cm;
+          height: auto;
+        }
+
+        .body a {
+          color: inherit;
+          text-decoration: none;
+        }
+
+        mark {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1601,6 +1888,17 @@
       <button type="button" data-ink="pink" aria-label="Pink"></button>
       <button type="button" data-ink="lilac" aria-label="Lilac"></button>
       <button type="button" data-ink="blue" aria-label="Blue"></button>
+      <button type="button" class="note-pen" data-act="note" aria-label="Add a note" title="Note">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M6 5.5h12v10.2H10.2L6 19.2V15.7H6z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
     </div>
     <button type="button" id="letgo" class="float trash" aria-label="Let this go">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1614,6 +1912,13 @@
         />
       </svg>
     </button>
+    <div id="note-box" class="float note-box" hidden>
+      <textarea id="note-field" rows="3" maxlength="800" placeholder="A note beside the line" aria-label="Note"></textarea>
+      <div class="note-actions">
+        <button type="button" data-act="note-clear">Clear</button>
+        <button type="button" data-act="note-save">Keep</button>
+      </div>
+    </div>
     <script>
       function icon(name) {
         const stroke = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
@@ -1679,6 +1984,8 @@
       const main = document.getElementById("main");
       const keep = document.getElementById("keep");
       const letgo = document.getElementById("letgo");
+      const noteBox = document.getElementById("note-box");
+      const noteField = document.getElementById("note-field");
 
       function esc(value) {
         return String(value ?? "")
@@ -1897,9 +2204,17 @@
         return name;
       }
 
+      function hideNoteBox() {
+        noteBox.classList.remove("shown");
+        noteBox.hidden = true;
+        delete noteBox.dataset.quote;
+        noteField.value = "";
+      }
+
       function hideFloats() {
         keep.classList.remove("shown");
         letgo.classList.remove("shown");
+        hideNoteBox();
         keepText = "";
         keepAt = -1;
         delete keep.dataset.quote;
@@ -2123,7 +2438,8 @@
         const from = date ? `${title} · ${date}` : title;
         const source = gathered ? "" : `<span>${esc(from)}</span>`;
         const ink = gathered ? "" : ` data-ink="${esc(quote.ink || "yellow")}"`;
-        return `<li><a href="${hash(["read", quote.articleId, quote.id])}"><p${ink}>${esc(quote.text)}</p>${source}</a></li>`;
+        const note = quote.note ? `<span class="quote-aside">${esc(quote.note)}</span>` : "";
+        return `<li><a href="${hash(["read", quote.articleId, quote.id])}"><p${ink}>${esc(quote.text)}</p>${note}${source}</a></li>`;
       }
 
       function renderSearch(articles) {
@@ -2561,7 +2877,7 @@
                 )
                 .join("")}</ol></nav>`
             : "";
-        main.innerHTML = `<article class="reader"><a class="back icon" href="#articles" aria-label="Shelf" title="Shelf">${icon("back")}</a><h1 draggable="true" data-article="${esc(article.id)}">${esc(article.title)}</h1>${byline}${bits.length ? `<p class="meta">${esc(bits.join(" · "))}</p>` : ""}${folderLink}${actions}<div class="tagline"><ul>${tags}</ul><form data-act="tag"><input name="tag" aria-label="Add a tag" placeholder="Add a tag" maxlength="32" autocomplete="off"></form></div>${contents}<div class="body" id="body"></div><p id="notice" class="notice" role="status">${esc(state.error)}</p></article>`;
+        main.innerHTML = `<article class="reader"><a class="back icon" href="#articles" aria-label="Shelf" title="Shelf">${icon("back")}</a><h1 draggable="true" data-article="${esc(article.id)}">${esc(article.title)}</h1>${byline}${bits.length ? `<p class="meta">${esc(bits.join(" · "))}</p>` : ""}${folderLink}${actions}<div class="tagline"><ul>${tags}</ul><form data-act="tag"><input name="tag" aria-label="Add a tag" placeholder="Add a tag" maxlength="32" autocomplete="off"></form></div>${contents}<div class="body-wrap"><div class="body" id="body"></div><aside class="margin-notes" id="margin-notes" aria-label="Notes"></aside></div><p id="notice" class="notice" role="status">${esc(state.error)}</p></article>`;
         const body = document.getElementById("body");
         const paragraphs = article.paragraphs || [];
         const kept = state.quotes
@@ -2591,6 +2907,7 @@
             mark.setAttribute("aria-label", "Highlighted line. Activate to let it go.");
             mark.textContent = quote.text;
             mark.dataset.ink = quote.ink || "yellow";
+            if (quote.note && String(quote.note).trim()) mark.dataset.hasNote = "true";
             p.appendChild(mark);
             body.appendChild(p);
           }
@@ -2651,6 +2968,10 @@
           }
           applyQuotes(body, kept);
         }
+        placeMarginNotes();
+        body.querySelectorAll("img").forEach((img) => {
+          if (!img.complete) img.addEventListener("load", () => placeMarginNotes(), { once: true });
+        });
         if (state.quoteId) {
           const mark = body.querySelector(`[data-quote="${CSS.escape(state.quoteId)}"]`);
           if (mark) {
@@ -2777,6 +3098,7 @@
             const mark = document.createElement("mark");
             mark.dataset.quote = quote.id;
             mark.dataset.ink = quote.ink || "yellow";
+            if (quote.note && String(quote.note).trim()) mark.dataset.hasNote = "true";
             if (first) {
               mark.tabIndex = 0;
               mark.setAttribute("role", "button");
@@ -3171,6 +3493,12 @@
           if (heading) scrollToHeading(heading);
           return;
         }
+        const marginNote = event.target.closest("[data-note-quote]");
+        if (marginNote) {
+          event.preventDefault();
+          openNoteEditor(marginNote.dataset.noteQuote);
+          return;
+        }
         const mark = event.target.closest("mark");
         if (mark && mark.closest("#body")) {
           showNote(mark);
@@ -3486,9 +3814,73 @@
         letgo.classList.add("shown");
       }
 
+      function placeMarginNotes() {
+        const body = document.getElementById("body");
+        const rail = document.getElementById("margin-notes");
+        if (!body || !rail) return;
+        const notes = state.quotes.filter(
+          (quote) =>
+            quote.articleId === state.articleId &&
+            quote.note &&
+            String(quote.note).trim() &&
+            !String(quote.id).startsWith("tmp-")
+        );
+        rail.innerHTML = notes
+          .map(
+            (quote) =>
+              `<button type="button" class="margin-note" data-note-quote="${esc(quote.id)}">${esc(quote.note)}</button>`
+          )
+          .join("");
+        rail.style.minHeight = Math.max(body.offsetHeight, 1) + "px";
+        let lastBottom = -8;
+        for (const quote of notes) {
+          const mark = body.querySelector(`mark[data-quote="${CSS.escape(quote.id)}"]`);
+          const el = rail.querySelector(`[data-note-quote="${CSS.escape(quote.id)}"]`);
+          if (!mark || !el) continue;
+          let top = mark.offsetTop;
+          if (top < lastBottom + 8) top = lastBottom + 8;
+          el.style.top = top + "px";
+          lastBottom = top + el.offsetHeight;
+        }
+      }
+
+      function placeNoteBox(rect) {
+        noteBox.hidden = false;
+        const width = noteBox.offsetWidth || 264;
+        const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+        const spaceBelow = window.innerHeight - rect.bottom;
+        if (spaceBelow > 150 || rect.top < 160) {
+          noteBox.style.top = rect.bottom + 10 + "px";
+          noteBox.style.transform = "none";
+        } else {
+          noteBox.style.top = rect.top + "px";
+          noteBox.style.transform = "translate(0, calc(-100% - 10px))";
+        }
+        noteBox.style.left = left + "px";
+        noteBox.classList.add("shown");
+      }
+
+      function openNoteEditor(quoteId) {
+        const id = quoteId || "";
+        if (!id || String(id).startsWith("tmp-")) return;
+        const quote = state.quotes.find((item) => item.id === id);
+        const mark = document.querySelector(`#body mark[data-quote="${CSS.escape(id)}"]`);
+        if (!mark) return;
+        keep.classList.remove("shown");
+        letgo.classList.remove("shown");
+        noteBox.dataset.quote = id;
+        noteField.value = (quote && quote.note) || "";
+        const rect = mark.getClientRects()[0] || mark.getBoundingClientRect();
+        placeNoteBox(rect);
+        noteField.focus();
+        const end = noteField.value.length;
+        noteField.setSelectionRange(end, end);
+      }
+
       function showNote(mark) {
         const id = mark.dataset.quote || "";
         if (!id) return;
+        hideNoteBox();
         const rects = mark.getClientRects();
         const rect = rects[0] || mark.getBoundingClientRect();
         keep.dataset.quote = id;
@@ -3500,6 +3892,12 @@
           if (pen.dataset.ink === ink) pen.setAttribute("aria-pressed", "true");
           else pen.removeAttribute("aria-pressed");
         });
+        const quote = state.quotes.find((item) => item.id === id);
+        const notePen = keep.querySelector("[data-act='note']");
+        if (notePen) {
+          if (quote && quote.note) notePen.setAttribute("aria-pressed", "true");
+          else notePen.removeAttribute("aria-pressed");
+        }
         placePair(rect);
       }
 
@@ -3518,8 +3916,8 @@
       }
 
       function considerSelection() {
-        if (penDown || state.view !== "read" || state.locked) {
-          if (!penDown) hideFloats();
+        if (penDown || state.view !== "read" || state.locked || noteBox.classList.contains("shown")) {
+          if (!penDown && !noteBox.classList.contains("shown")) hideFloats();
           return;
         }
         const found = selectedLine();
@@ -3562,7 +3960,9 @@
         penHandled = false;
         event.preventDefault();
         const pen = event.target.closest("[data-ink]");
+        const note = event.target.closest("[data-act='note']");
         if (event.currentTarget === keep && pen) penPress = { kind: "ink", ink: pen.dataset.ink };
+        else if (event.currentTarget === keep && note) penPress = { kind: "note" };
         else if (event.currentTarget === letgo) penPress = { kind: "let-go" };
         else penPress = null;
       }
@@ -3644,21 +4044,95 @@
         hideFloats();
         if (!id) return;
         const snapshot = marksFor(id).map((mark) => mark.cloneNode(true));
+        const previous = state.quotes.find((quote) => quote.id === id);
         marksFor(id).forEach(unwrapMark);
+        state.quotes = state.quotes.filter((quote) => quote.id !== id);
+        placeMarginNotes();
         try {
           await api({ kind: "let-go", id });
           state.error = "";
         } catch (error) {
           const body = document.getElementById("body");
           if (body && snapshot.length) {
-            state.quotes.unshift({
-              id,
-              articleId: state.articleId,
-              text: flat(snapshot.map((mark) => mark.textContent).join("")),
-              ink: snapshot[0].dataset.ink || "yellow",
-            });
+            state.quotes.unshift(
+              previous || {
+                id,
+                articleId: state.articleId,
+                text: flat(snapshot.map((mark) => mark.textContent).join("")),
+                ink: snapshot[0].dataset.ink || "yellow",
+              }
+            );
             applyQuotes(body, state.quotes.filter((quote) => quote.id === id));
+            placeMarginNotes();
           }
+          say(error.message);
+        }
+      }
+
+      async function beginNote() {
+        if (penHandled) return;
+        penHandled = true;
+        let quoteId = keep.dataset.quote || "";
+        if (!quoteId) {
+          const text = keepText;
+          const articleId = state.articleId;
+          if (!text || !articleId) {
+            hideFloats();
+            return;
+          }
+          penHandled = false;
+          await chooseInk("yellow");
+          penHandled = true;
+          const newest = state.quotes.find(
+            (quote) =>
+              quote.articleId === articleId &&
+              flat(quote.text) === flat(text) &&
+              !String(quote.id).startsWith("tmp-")
+          );
+          quoteId = newest && newest.id ? newest.id : "";
+          if (!quoteId) return;
+        } else {
+          keep.classList.remove("shown");
+          letgo.classList.remove("shown");
+          keepText = "";
+          keepAt = -1;
+          delete keep.dataset.quote;
+        }
+        openNoteEditor(quoteId);
+      }
+
+      async function saveNote(clear) {
+        const id = noteBox.dataset.quote || "";
+        if (!id) {
+          hideNoteBox();
+          return;
+        }
+        const note = clear ? "" : noteField.value.trim();
+        const quote = state.quotes.find((item) => item.id === id);
+        const previous = quote && quote.note ? quote.note : "";
+        if (quote) {
+          if (note) quote.note = note;
+          else delete quote.note;
+        }
+        marksFor(id).forEach((mark) => {
+          if (note) mark.dataset.hasNote = "true";
+          else delete mark.dataset.hasNote;
+        });
+        placeMarginNotes();
+        hideNoteBox();
+        try {
+          await api({ kind: "note", id, note });
+          state.error = "";
+        } catch (error) {
+          if (quote) {
+            if (previous) quote.note = previous;
+            else delete quote.note;
+          }
+          marksFor(id).forEach((mark) => {
+            if (previous) mark.dataset.hasNote = "true";
+            else delete mark.dataset.hasNote;
+          });
+          placeMarginNotes();
           say(error.message);
         }
       }
@@ -3671,6 +4145,7 @@
         penDown = false;
         if (!press || !event.target.closest || !event.target.closest("#keep, #letgo")) return;
         if (press.kind === "let-go") releaseLine();
+        else if (press.kind === "note") beginNote();
         else chooseInk(press.ink);
       });
       document.addEventListener("pointercancel", () => {
@@ -3678,15 +4153,37 @@
         penDown = false;
       });
       keep.addEventListener("click", (event) => {
+        const note = event.target.closest("[data-act='note']");
+        if (note) {
+          beginNote();
+          return;
+        }
         const pen = event.target.closest("[data-ink]");
         if (pen) chooseInk(pen.dataset.ink);
       });
       letgo.addEventListener("click", () => releaseLine());
+      noteBox.addEventListener("click", (event) => {
+        const act = event.target.closest("[data-act]");
+        if (!act) return;
+        if (act.dataset.act === "note-save") saveNote(false);
+        if (act.dataset.act === "note-clear") saveNote(true);
+      });
+      noteField.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          saveNote(false);
+        }
+      });
       document.addEventListener("pointerdown", (event) => {
-        if (event.target.closest("#keep, #letgo")) return;
+        if (event.target.closest("#keep, #letgo, #note-box")) return;
         selecting = true;
         if (event.target.closest("mark")) return;
+        if (event.target.closest("[data-note-quote]")) return;
         if (window.getSelection && String(window.getSelection())) return;
+        if (noteBox.classList.contains("shown")) {
+          saveNote(false);
+          return;
+        }
         hideFloats();
       });
       document.addEventListener("pointerup", () => {
@@ -3707,6 +4204,15 @@
         considerSelection();
       });
       window.addEventListener("scroll", () => {
+        if (noteBox.classList.contains("shown") && noteBox.dataset.quote) {
+          const mark = document.querySelector(`#body mark[data-quote="${CSS.escape(noteBox.dataset.quote)}"]`);
+          const rect = mark && (mark.getClientRects()[0] || mark.getBoundingClientRect());
+          if (!rect || !rect.width) {
+            hideNoteBox();
+            return;
+          }
+          placeNoteBox(rect);
+        }
         if (!keep.classList.contains("shown")) return;
         if (keep.dataset.quote) {
           const mark = document.querySelector(`#body mark[data-quote="${CSS.escape(keep.dataset.quote)}"]`);
@@ -3721,14 +4227,26 @@
         considerSelection();
       }, { passive: true });
       let placeTimer = 0;
+      let marginTimer = 0;
       window.addEventListener("scroll", () => {
         if (state.view !== "read") return;
         clearTimeout(placeTimer);
         placeTimer = setTimeout(rememberPlace, 280);
       }, { passive: true });
+      window.addEventListener("resize", () => {
+        if (state.view !== "read") return;
+        clearTimeout(marginTimer);
+        marginTimer = setTimeout(placeMarginNotes, 120);
+      });
       window.addEventListener("pagehide", () => rememberPlace({ sync: true }));
+
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") hideFloats();
+        if (event.key !== "Escape") return;
+        if (noteBox.classList.contains("shown")) {
+          saveNote(false);
+          return;
+        }
+        hideFloats();
       });
 
       const searchForm = document.querySelector(".search");

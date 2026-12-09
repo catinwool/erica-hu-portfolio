@@ -433,6 +433,8 @@ function cleanQuote(quote) {
   };
   const ink = cleanInk(quote.ink) || "yellow";
   record.ink = ink;
+  const note = cleanText(quote.note, 800);
+  if (note) record.note = note;
   const book = folderFrom(quote.book);
   if (book) record.book = book;
   return record;
@@ -1076,6 +1078,91 @@ function imageCandidates(node) {
   return found;
 }
 
+function unwrapSubstack(raw) {
+  const text = String(raw || "");
+  const match = text.match(/substackcdn\.com\/image\/fetch\/[^/\s]+\/(.+)$/i);
+  if (!match) return "";
+  try {
+    const nested = decodeURIComponent(match[1].split(/[?#]/)[0]);
+    return /^https?:\/\//i.test(nested) ? nested : "";
+  } catch {
+    return "";
+  }
+}
+
+function imageKey(raw) {
+  const unwrapped = unwrapSubstack(raw) || String(raw || "");
+  try {
+    const url = new URL(unwrapped);
+    url.hash = "";
+    ["w", "width", "h", "height", "q", "quality", "auto", "fit", "crop", "c", "f", "fl", "g", "s", "v"].forEach((key) => {
+      url.searchParams.delete(key);
+    });
+    let path = url.pathname.replace(/\/w_\d+/g, "").replace(/\/h_\d+/g, "");
+    path = path.replace(/_(?:\d{2,5})x(?:\d{2,5})(?=\.[a-z]+$)/i, "");
+    return (url.origin + path).toLowerCase();
+  } catch {
+    return String(unwrapped || "")
+      .split("?")[0]
+      .toLowerCase();
+  }
+}
+
+function sameImage(left, right) {
+  const a = imageKey(left);
+  const b = imageKey(right);
+  return Boolean(a && b && a === b);
+}
+
+function dedupeImageBlocks(blocks) {
+  const out = [];
+  const seen = new Set();
+  for (const block of blocks || []) {
+    if (block && block.image) {
+      const key = imageKey(block.image);
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+    }
+    out.push(block);
+  }
+  return out;
+}
+
+function linkedHeading(block) {
+  if (!block || !block.heading) return false;
+  return /\uE008https?:\/\/[^\uE009]+\uE009/.test(String(block.heading));
+}
+
+function dropTrailingCards(blocks) {
+  const list = Array.isArray(blocks) ? blocks.slice() : [];
+  let end = list.length;
+  while (end > 0) {
+    const block = list[end - 1];
+    if (block && block.image && end >= 2 && linkedHeading(list[end - 2])) {
+      end -= 2;
+      continue;
+    }
+    if (linkedHeading(block)) {
+      end -= 1;
+      continue;
+    }
+    break;
+  }
+  return end < list.length ? list.slice(0, end) : list;
+}
+
+function paragraphsFromBlocks(blocks) {
+  const paragraphs = [];
+  for (const block of blocks || []) {
+    if (typeof block === "string" && block.trim()) paragraphs.push(block);
+    else if (block && block.heading) paragraphs.push(String(block.heading));
+    else if (block && block.quote) paragraphs.push(String(block.quote));
+    else if (block && block.aside) paragraphs.push(String(block.aside));
+    else if (block && typeof block.poem === "string" && block.poem.trim()) paragraphs.push(block.poem);
+  }
+  return paragraphs.slice(0, 200);
+}
+
 function largerImage(raw, knownWidth) {
   const current = pictureSize(raw);
   if ((current.width || 0) >= 1200) return raw;
@@ -1095,14 +1182,8 @@ function largerImage(raw, knownWidth) {
   if (current.width && current.height && current.width <= 160 && current.height <= 160) return raw;
   if ((knownWidth || 0) >= 1200 && !(current.width && current.width < 1200)) return raw;
 
-  const substack = raw.match(/substackcdn\.com\/image\/fetch\/.*?\/(https?%3A%2F%2F.+)$/i);
-  if (substack && (current.width || knownWidth || 0) < 1200) {
-    try {
-      return decodeURIComponent(substack[1]);
-    } catch {
-      return raw;
-    }
-  }
+  const nestedSubstack = unwrapSubstack(raw);
+  if (nestedSubstack && nestedSubstack !== raw && (current.width || knownWidth || 0) < 1200) return nestedSubstack;
 
   const wix = raw.match(/^(https:\/\/static\.wixstatic\.com\/media\/[^/]+\.(?:jpe?g|png|webp|gif))/i);
   if (wix && /\/v1\/(?:fill|fit|crop)\//.test(raw)) return wix[1];
@@ -1203,28 +1284,43 @@ function imageFrom(node, pageUrl) {
   return { image, alt };
 }
 
+const CHROME_SELECTORS = [
+  "aside",
+  ".related",
+  ".related-editorial",
+  ".related-posts",
+  ".related-articles",
+  ".related-stories",
+  ".editorial-listings",
+  ".article-item-container",
+  ".next-post-list-container",
+  ".next-article",
+  ".share-comments-container",
+  ".share-list",
+  ".boing-single-post-rev-content",
+  "[data-widget-host='revcontent']",
+  "[class*='related-']",
+  "[class*='recommend']",
+  "[class*='read-next']",
+  "[class*='more-stories']",
+  "[class*='you-may']",
+  "[class*='sponsored']",
+  "[class*='commerce']",
+  "[class*='deal-']",
+  "[id*='taboola']",
+  "[id*='outbrain']",
+  "[class*='taboola']",
+  "[class*='outbrain']",
+].join(", ");
+
 function relatedChrome(node) {
-  return Boolean(
-    node &&
-      node.closest &&
-      node.closest(
-        [
-          "aside",
-          ".related",
-          ".related-editorial",
-          ".related-posts",
-          ".related-articles",
-          ".related-stories",
-          ".editorial-listings",
-          ".article-item-container",
-          "[class*='related-']",
-          "[class*='recommend']",
-          "[class*='read-next']",
-          "[class*='more-stories']",
-          "[class*='you-may']",
-        ].join(", ")
-      )
-  );
+  return Boolean(node && node.closest && node.closest(CHROME_SELECTORS));
+}
+
+function stripPageChrome(document) {
+  for (const node of document.querySelectorAll(CHROME_SELECTORS)) {
+    if (node && node.parentNode) node.remove();
+  }
 }
 
 function firstImage(document, pageUrl) {
@@ -1805,6 +1901,7 @@ async function parsePiece(html, pageUrl) {
     fail(400, "That page didn't give up a piece.");
   }
   const hero = firstImage(document, pageUrl);
+  stripPageChrome(document);
   // Substack's section headings carry a "header-anchor" class, which Readability
   // takes for page chrome and drops; keep the heading, lose the anchor widget.
   for (const node of document.querySelectorAll(".header-anchor-parent")) node.remove();
@@ -1846,7 +1943,9 @@ async function parsePiece(html, pageUrl) {
   }
   if (!article || !article.content) fail(400, "That page didn't give up a piece.");
   const piece = blocksFrom(authoredHtml || article.content, pageUrl, parseHTML);
-  if (hero && !piece.blocks.some((block) => block && block.image === hero.image)) piece.blocks.unshift(hero);
+  if (hero && !piece.blocks.some((block) => block && block.image && sameImage(block.image, hero.image))) {
+    piece.blocks.unshift(hero);
+  }
   const site = cleanText(article.siteName, 120) || siteName || hostnameOf(pageUrl);
   let title = titleFrom(article.title, site);
   if (/^post by @/i.test(titleFrom(article.title, site))) {
@@ -1860,7 +1959,8 @@ async function parsePiece(html, pageUrl) {
   let author = cleanText(String(article.byline || metaAuthor).replace(/^by\s+/i, ""), 120);
   const kicker = piece.blocks.find((block) => block && block.level === 3 && / \/ /.test(block.heading || ""));
   if (!author && kicker) author = cleanText(plainOf(kicker.heading).split("/")[0], 120);
-  piece.blocks = piece.blocks.filter((block) => !spareImage(block, author));
+  piece.blocks = dropTrailingCards(dedupeImageBlocks(piece.blocks.filter((block) => !spareImage(block, author))));
+  piece.paragraphs = paragraphsFromBlocks(piece.blocks);
   const prose = piece.blocks.filter((block) => typeof block === "string" && block.length > 40);
   const proseChars = prose.reduce((sum, block) => sum + block.length, 0);
   if (!title || proseChars < 280 || (prose.length < 2 && proseChars < 400)) fail(400, "That page didn't give up a piece.");
@@ -1998,6 +2098,21 @@ function tintQuote(library, body) {
   return { quote };
 }
 
+function noteQuote(library, body) {
+  const id = cleanId(body.id || body.quoteId);
+  const quote = library.quotes.find((item) => item.id === id);
+  if (!quote) fail(400, "That line isn't on the shelf.");
+  const note = cleanText(body.note, 800);
+  if (!note) {
+    if (!quote.note) return { quote, duplicate: true };
+    delete quote.note;
+    return { quote };
+  }
+  if (quote.note === note) return { quote, duplicate: true };
+  quote.note = note;
+  return { quote };
+}
+
 function letGo(library, body) {
   const id = cleanId(body.id);
   const before = library.quotes.length;
@@ -2090,6 +2205,7 @@ function apply(library, body) {
   if (kind === "refetch") return refetchArticle(library, body);
   if (kind === "keep") return keepQuote(library, body);
   if (kind === "ink") return tintQuote(library, body);
+  if (kind === "note") return noteQuote(library, body);
   if (kind === "let-go") return letGo(library, body);
   if (kind === "heart") return heartArticle(library, body);
   if (kind === "tag") return setTag(library, body, true);
