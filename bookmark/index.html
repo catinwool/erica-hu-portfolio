@@ -508,34 +508,45 @@
         position: relative;
       }
 
+      .body-wrap.has-notes .body {
+        padding-right: 11.25rem;
+      }
+
       .margin-notes:empty {
         display: none;
       }
 
       .margin-notes:not(:empty) {
-        display: flex;
-        flex-direction: column;
-        gap: 0.7rem;
-        margin-top: 1.6rem;
-        padding-top: 1rem;
-        border-top: 1px solid var(--rule);
+        display: block;
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 10.5rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        pointer-events: none;
       }
 
       .margin-note {
+        position: absolute;
+        left: 0.45rem;
+        right: 0;
         display: block;
-        width: 100%;
+        width: auto;
         text-align: left;
         font-size: 0.78rem;
         line-height: 1.35;
         font-style: italic;
         color: var(--ink-soft);
-        padding: 0.12rem 0 0.12rem 0.65rem;
+        padding: 0.05rem 0 0.05rem 0.65rem;
         border: 0;
         border-left: 1.5px solid var(--rule);
         border-radius: 0;
         cursor: pointer;
         background: transparent;
         hyphens: auto;
+        pointer-events: auto;
       }
 
       .margin-note:hover {
@@ -543,27 +554,19 @@
         border-left-color: var(--accent);
       }
 
-      @media (min-width: 980px) {
-        .body-wrap {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) 10.5rem;
-          column-gap: 1.35rem;
-          align-items: start;
+      @media (max-width: 760px) {
+        .body-wrap.has-notes .body {
+          padding-right: 7.1rem;
         }
 
         .margin-notes:not(:empty) {
-          display: block;
-          position: relative;
-          min-height: 1px;
-          margin-top: 0;
-          padding-top: 0;
-          border-top: 0;
+          width: 6.6rem;
         }
 
         .margin-note {
-          position: absolute;
-          left: 0;
-          right: 0;
+          left: 0.2rem;
+          font-size: 0.72rem;
+          padding-left: 0.5rem;
         }
       }
 
@@ -2995,6 +2998,7 @@
           applyQuotes(body, kept);
         }
         placeMarginNotes();
+        requestAnimationFrame(() => placeMarginNotes());
         body.querySelectorAll("img").forEach((img) => {
           if (!img.complete) img.addEventListener("load", () => placeMarginNotes(), { once: true });
         });
@@ -3844,6 +3848,7 @@
         const body = document.getElementById("body");
         const rail = document.getElementById("margin-notes");
         if (!body || !rail) return;
+        const wrap = body.parentElement;
         const notes = state.quotes.filter(
           (quote) =>
             quote.articleId === state.articleId &&
@@ -3851,22 +3856,33 @@
             String(quote.note).trim() &&
             !String(quote.id).startsWith("tmp-")
         );
+        if (wrap) wrap.classList.toggle("has-notes", notes.length > 0);
         rail.innerHTML = notes
           .map(
             (quote) =>
               `<button type="button" class="margin-note" data-note-quote="${esc(quote.id)}">${esc(quote.note)}</button>`
           )
           .join("");
+        if (!notes.length) {
+          rail.style.minHeight = "";
+          return;
+        }
         rail.style.minHeight = Math.max(body.offsetHeight, 1) + "px";
-        let lastBottom = -8;
+        const origin = wrap.getBoundingClientRect().top;
+        const placed = [];
         for (const quote of notes) {
           const mark = body.querySelector(`mark[data-quote="${CSS.escape(quote.id)}"]`);
           const el = rail.querySelector(`[data-note-quote="${CSS.escape(quote.id)}"]`);
           if (!mark || !el) continue;
-          let top = mark.offsetTop;
-          if (top < lastBottom + 8) top = lastBottom + 8;
-          el.style.top = top + "px";
-          lastBottom = top + el.offsetHeight;
+          let top = mark.getBoundingClientRect().top - origin;
+          for (const prev of placed) {
+            if (top < prev.bottom + 6 && top + el.offsetHeight > prev.top) {
+              top = prev.bottom + 6;
+            }
+          }
+          el.style.top = Math.max(0, top) + "px";
+          placed.push({ top, bottom: top + el.offsetHeight });
+          placed.sort((a, b) => a.top - b.top);
         }
       }
 
